@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 from mcp import Client
+from mcp_types import TextResourceContents
 
 from mycase_mcp import server
 
@@ -13,7 +14,9 @@ def _read_security_notes() -> str:
     async def read() -> str:
         async with Client(server.mcp, cache=None) as client:
             result = await client.read_resource("mycase://security-notes")
-        return result.contents[0].text
+        content = result.contents[0]
+        assert isinstance(content, TextResourceContents)
+        return content.text
 
     return asyncio.run(read())
 
