@@ -148,17 +148,17 @@ The server registers 112 tools. They cover identity, cases, clients, companies, 
 
 The server also registers three prompts and three read-only resources.
 
-| Prompt | What it does |
-| --- | --- |
-| `case_status_briefing` | Morning briefing of open cases, overdue tasks and pending invoices. |
-| `intake_new_client` | Intake workflow for a new client: create the client record, the case and the first task. Takes a `case_description`. |
-| `billing_cycle_review` | Review unbilled time and outstanding invoices for billing cycle close. |
+| Prompt                 | What it does                                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `case_status_briefing` | Morning briefing of open cases, overdue tasks and pending invoices.                                                  |
+| `intake_new_client`    | Intake workflow for a new client: create the client record, the case and the first task. Takes a `case_description`. |
+| `billing_cycle_review` | Review unbilled time and outstanding invoices for billing cycle close.                                               |
 
-| Resource | What it holds |
-| --- | --- |
-| `mycase://case_stages` | The case stages configured in your MyCase firm. |
+| Resource                  | What it holds                                      |
+| ------------------------- | -------------------------------------------------- |
+| `mycase://case_stages`    | The case stages configured in your MyCase firm.    |
 | `mycase://practice_areas` | The practice areas configured in your MyCase firm. |
-| `mycase://security-notes` | Security notes for this server, as Markdown. |
+| `mycase://security-notes` | Security notes for this server, as Markdown.       |
 
 ## Requirements
 
@@ -200,12 +200,12 @@ Verify resolves your credentials through the configured secret store, including 
 
 The server reads these environment variables. A variable set in the process environment takes precedence over a stored value.
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `MYCASE_CLIENT_ID` | Yes | Stored value from setup | MyCase OAuth client ID. |
-| `MYCASE_CLIENT_SECRET` | Yes | Stored value from setup | MyCase OAuth client secret. |
-| `MYCASE_MCP_USE_KEYRING` | No | `1` | Set to `0` (or `false`, `no`, `off`) to skip the OS keyring and use the `.env` file fallback. |
-| `MYCASE_ALLOWED_DESTINATION_HOSTS` | Only for tools that submit a URL | unset | Comma-separated hostnames approved as webhook destinations (see [Webhook destination allowlist](#webhook-destination-allowlist)). |
+| Variable                           | Required                         | Default                 | Purpose                                                                                                                           |
+| ---------------------------------- | -------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `MYCASE_CLIENT_ID`                 | Yes                              | Stored value from setup | MyCase OAuth client ID.                                                                                                           |
+| `MYCASE_CLIENT_SECRET`             | Yes                              | Stored value from setup | MyCase OAuth client secret.                                                                                                       |
+| `MYCASE_MCP_USE_KEYRING`           | No                               | `1`                     | Set to `0` (or `false`, `no`, `off`) to skip the OS keyring and use the `.env` file fallback.                                     |
+| `MYCASE_ALLOWED_DESTINATION_HOSTS` | Only for tools that submit a URL | unset                   | Comma-separated hostnames approved as webhook destinations (see [Webhook destination allowlist](#webhook-destination-allowlist)). |
 
 ## Usage with Claude Desktop
 
@@ -216,7 +216,13 @@ Add the server to Claude Desktop's configuration file (`~/Library/Application Su
   "mcpServers": {
     "mycase": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/mycase-mcp", "mycase-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/mycase-mcp",
+        "mycase-mcp"
+      ]
     }
   }
 }
@@ -230,13 +236,13 @@ Stdio is the default. Set `MYCASE_MCP_TRANSPORT=streamable-http` to serve the st
 
 > **Security: this endpoint has no authentication and no TLS.** Anyone who can reach the port can run every tool, including write and delete tools, with this server's vendor credentials. Keep the default loopback bind (`127.0.0.1`), or put the server behind an authenticating TLS proxy on a private network. `MYCASE_MCP_ALLOWED_HOSTS` and `MYCASE_MCP_ALLOWED_ORIGINS` protect against browser DNS rebinding, not against direct callers. A proxy in front of it needs connection and idle timeouts: a legacy-style `GET /mcp` with `Accept: text/event-stream` holds a stream open until the client disconnects.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `MYCASE_MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http`. A set but empty value selects `stdio`. |
-| `MYCASE_MCP_HOST` | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `MYCASE_MCP_ALLOWED_HOSTS`. |
-| `PORT` | `8080` | Port; must be an integer. |
-| `MYCASE_MCP_ALLOWED_HOSTS` | unset | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`. |
-| `MYCASE_MCP_ALLOWED_ORIGINS` | unset | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted; with this unset on a non-loopback bind, a request that carries an `Origin` header is rejected. |
+| Variable                     | Default     | Purpose                                                                                                                                                                                                                                                 |
+| ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MYCASE_MCP_TRANSPORT`       | `stdio`     | `stdio` or `streamable-http`. A set but empty value selects `stdio`.                                                                                                                                                                                    |
+| `MYCASE_MCP_HOST`            | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `MYCASE_MCP_ALLOWED_HOSTS`.                                                                                                    |
+| `PORT`                       | `8080`      | Port; must be an integer.                                                                                                                                                                                                                               |
+| `MYCASE_MCP_ALLOWED_HOSTS`   | unset       | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`.                                                                                                                            |
+| `MYCASE_MCP_ALLOWED_ORIGINS` | unset       | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted; with this unset on a non-loopback bind, a request that carries an `Origin` header is rejected. |
 
 MyCase credentials come from the same configuration as stdio (see [Configuration](#configuration)), never from the request.
 
@@ -250,20 +256,20 @@ Point the MCP client at `http://127.0.0.1:8080/mcp`.
 
 A failed tool call returns an MCP error result (`isError`) with a fixed message. The server never passes a MyCase response body, a request URL or a credential back to the client.
 
-| Situation | What the tool returns |
-| --- | --- |
-| Setup missing or incomplete | "MyCase is not configured. Run mycase-mcp-setup to connect your account and configure the required OAuth credentials, then restart mycase-mcp." |
-| HTTP 401 (after one automatic token refresh) | "The MyCase authorization expired or was rejected. Run mycase-mcp-setup to reauthorize the account." |
-| HTTP 403 | "MyCase access denied: the connected account lacks permission for this action (or the authorization expired; re-run mycase-mcp-setup if so)." |
-| HTTP 404 | "The requested MyCase record was not found (HTTP 404). Check the record ID." |
-| HTTP 429 | "MyCase rate limit reached. Retry after N seconds." N comes from the `Retry-After` header, or is 10 when the header is missing or unusable. |
-| Other HTTP error statuses | "MyCase API returned HTTP 500: request failed." The reason is one fixed phrase chosen from the error code in the MyCase response: request rejected, authorization rejected, record not found, access denied, rate limited, response was not valid JSON, or request failed for any other code. |
-| Timeout on a read | "MyCase request timed out. Retry shortly." |
-| Connection failure on a read | "Could not connect to MyCase. Check connectivity and retry." |
-| Timeout or connection failure on a write | "MyCase POST request outcome is unknown. Check whether it completed before retrying." (the method is POST, PUT or DELETE as appropriate) |
-| Invalid arguments | A message that names the argument and the shape it expects, such as "Invalid argument 'limit': expected integer between 1 and 200." or "Supply at least one update field." |
-| Destination URL or document path refused | "Destination refused: configure MYCASE_ALLOWED_DESTINATION_HOSTS with trusted comma-separated exact hostnames or .example.com for a domain and its subdomains; the URL host must match." or "Invalid document path: use a safe relative MyCase folder/name ..." |
-| Anything else | `Error executing tool <name>` with no detail. |
+| Situation                                    | What the tool returns                                                                                                                                                                                                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup missing or incomplete                  | "MyCase is not configured. Run mycase-mcp-setup to connect your account and configure the required OAuth credentials, then restart mycase-mcp."                                                                                                                                               |
+| HTTP 401 (after one automatic token refresh) | "The MyCase authorization expired or was rejected. Run mycase-mcp-setup to reauthorize the account."                                                                                                                                                                                          |
+| HTTP 403                                     | "MyCase access denied: the connected account lacks permission for this action (or the authorization expired; re-run mycase-mcp-setup if so)."                                                                                                                                                 |
+| HTTP 404                                     | "The requested MyCase record was not found (HTTP 404). Check the record ID."                                                                                                                                                                                                                  |
+| HTTP 429                                     | "MyCase rate limit reached. Retry after N seconds." N comes from the `Retry-After` header, or is 10 when the header is missing or unusable.                                                                                                                                                   |
+| Other HTTP error statuses                    | "MyCase API returned HTTP 500: request failed." The reason is one fixed phrase chosen from the error code in the MyCase response: request rejected, authorization rejected, record not found, access denied, rate limited, response was not valid JSON, or request failed for any other code. |
+| Timeout on a read                            | "MyCase request timed out. Retry shortly."                                                                                                                                                                                                                                                    |
+| Connection failure on a read                 | "Could not connect to MyCase. Check connectivity and retry."                                                                                                                                                                                                                                  |
+| Timeout or connection failure on a write     | "MyCase POST request outcome is unknown. Check whether it completed before retrying." (the method is POST, PUT or DELETE as appropriate)                                                                                                                                                      |
+| Invalid arguments                            | A message that names the argument and the shape it expects, such as "Invalid argument 'limit': expected integer between 1 and 200." or "Supply at least one update field."                                                                                                                    |
+| Destination URL or document path refused     | "Destination refused: configure MYCASE_ALLOWED_DESTINATION_HOSTS with trusted comma-separated exact hostnames or .example.com for a domain and its subdomains; the URL host must match." or "Invalid document path: use a safe relative MyCase folder/name ..."                               |
+| Anything else                                | `Error executing tool <name>` with no detail.                                                                                                                                                                                                                                                 |
 
 Every MyCase request has a 30-second timeout and redirects are not followed. On HTTP 401 the server refreshes the OAuth access token once and repeats the request. On HTTP 429 it waits for the `Retry-After` period and retries up to 3 times, as long as the waits together stay within 60 seconds; otherwise it returns the rate-limit message. Other failures are not retried.
 
