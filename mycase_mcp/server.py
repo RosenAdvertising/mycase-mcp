@@ -1511,17 +1511,25 @@ def security_notes_resource() -> str:
 # ── Prompts ───────────────────────────────────────────────────────────────────
 
 
+_OPEN_CASES = """Call `list_cases(status='open', limit=200)` for one page (default 25, maximum 200).
+   This tool has no next-page control. If the count is at least the requested limit
+   or the response indicates more records, label the report "partial coverage".
+   Give the count as a lower bound (for example, "at least 200 open cases").
+   For a complete review, request the remaining pages or a MyCase export from the user.
+   Reconcile cases by ID across pages before reporting a complete total."""
+
+
 @mcp.prompt()
 def case_status_briefing() -> str:
     """Morning briefing: open cases, overdue tasks, and pending invoices."""
-    return """You are a legal assistant. Generate a morning status briefing:
+    return f"""You are a legal assistant. Generate a morning status briefing:
 
-1. Call list_cases with status='open' — count and list all open matters.
-2. Call list_tasks — identify overdue tasks (due_date before today, not completed).
+1. {_OPEN_CASES}
+2. Check `list_tasks()` for unfinished tasks due before today.
    Flag each with the case name and assigned staff.
-3. Call list_events with today's date — list all calendar items for today.
-4. Call list_invoices with status='overdue' — list overdue invoices with amounts.
-5. Summarize: X open cases | Y overdue tasks | Z events today | $A overdue AR.
+3. Use `list_events(start_date=today, end_date=today)` for today's calendar (YYYY-MM-DD).
+4. Review `list_invoices(status='overdue')` for overdue invoices and amounts.
+5. Summarize the cases, tasks, events and amounts reviewed. Flag any capped totals as partial.
 6. Rank the top 3 most urgent items across tasks, events, and invoices.
 
 Be specific — include case names, due dates, and dollar amounts."""
@@ -1532,31 +1540,31 @@ def intake_new_client(case_description: str) -> str:
     """Intake workflow for a new client: create client record, case, and first task."""
     return f"""Intake a new legal client for the following matter: {case_description}
 
-Walk through this intake sequence:
-1. Call list_practice_areas — identify the matching practice area for this matter.
-2. Call list_case_stages — find the appropriate opening stage (e.g. 'Intake' or 'New').
-3. Call list_referral_sources — prompt for or infer the referral source.
-4. Create the client record with create_client (first name, last name, email, phone).
-5. Create the case with create_case — link to the practice area and opening stage.
-6. Add the client to the case with add_client_to_case.
-7. Create the first task with create_task: 'Initial consultation scheduled',
-   priority='High', due_date=within 3 business days, assigned to intake staff.
-8. Create a case note with create_case_note capturing the initial matter description.
-9. Confirm: client ID, case ID, task ID, and note ID all created."""
+Walk through this intake sequence using the client's details and returned IDs:
+1. Call `list_practice_areas()` to identify the matching practice area.
+2. Call `list_case_stages()` to find the opening stage (e.g. 'Intake' or 'New').
+3. Call `list_referral_sources()` and ask for the referral source if needed.
+4. Use `create_client(first_name=first, last_name=last, email=email, cell_phone_number=phone)`.
+5. Use `create_case(name=title, practice_area=area, case_stage=stage)`.
+6. Link them with `add_client_to_case(case_id=case, client_id=client)`.
+7. Schedule the first task within three business days for the intake staff member:
+   `create_task(name='Initial consultation scheduled', priority='High', due_date=date, staff_id=staff, case_id=case)`.
+8. Record the matter description with `create_case_note(case_id=case, note=description, subject=title, date=today)`.
+9. Confirm the client, case, task and note IDs."""
 
 
 @mcp.prompt()
 def billing_cycle_review() -> str:
     """Review unbilled time and outstanding invoices for billing cycle close."""
-    return """Run a billing cycle review for all open matters:
+    return f"""Run a billing cycle review for open matters:
 
-1. Call list_cases with status='open' — get the full open matter list.
-2. Call list_time_entries — identify unbilled entries (billable=true, no invoice).
-   Group by case; total hours and estimated dollar value per case.
-3. Call list_invoices with status='draft' — list drafts awaiting approval.
-4. Call list_invoices with status='sent' — identify unpaid invoices over 30 days.
-5. Call list_invoice_payments — check recent payment activity.
-6. Output:
+1. {_OPEN_CASES}
+2. Call `list_time_entries()` and select billable entries without invoices locally.
+   Group by case and total the hours and estimated value per case.
+3. Call `list_invoices(status='draft')` for drafts awaiting approval.
+4. Call `list_invoices(status='sent')` to identify unpaid invoices over 30 days.
+5. Call `list_invoice_payments()` to check recent payment activity.
+6. Report the records reviewed and flag any capped totals as partial.
    - Unbilled time: Case | Hours | Est. Amount
    - Draft invoices pending approval: Invoice | Case | Amount
    - Outstanding invoices 30+ days: Invoice | Client | Days Outstanding | Amount

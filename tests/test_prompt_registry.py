@@ -1,0 +1,91 @@
+"""Check the guidance returned by the in-memory MCP server without vendor calls."""
+
+import ast
+import asyncio
+import json
+import re
+import unittest
+from unittest.mock import patch
+
+from mcp import Client
+
+from mycase_mcp import server
+
+
+async def _guidance():
+    async with Client(server.mcp, cache=None) as client:
+        tools = {t.name: t.input_schema for t in (await client.list_tools()).tools}
+        prompts = {}
+        for prompt in (await client.list_prompts()).prompts:
+            args = {a.name: "42" for a in prompt.arguments or []}
+            result = await client.get_prompt(prompt.name, arguments=args)
+            body = "\n".join(m.content.text for m in result.messages)
+            prompts[prompt.name] = (prompt.description or "") + "\n" + body
+        notes = await client.read_resource("mycase://security-notes")
+        return tools, prompts, notes.contents[0].text
+
+
+class TestPromptRegistry(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tools, cls.prompts, cls.notes = asyncio.run(_guidance())
+
+    def test_every_call_matches_its_registered_schema(self):
+        self.assertEqual(len(self.prompts), 3)
+        for name, text in self.prompts.items():
+            with self.subTest(prompt=name):
+                # Keep calls in inline code so a new bare tool or argument cannot slip by.
+                examples = re.findall(r"`([^`]+)`", text)
+                self.assertTrue(examples)
+                prose = re.sub(r"`[^`]+`", "", text)
+                self.assertNotRegex(prose, r"\b\w+_\w+\b|\w+\s*=")
+                for example in examples:
+                    call = ast.parse(example, mode="eval").body
+                    self.assertIsInstance(call, ast.Call)
+                    self.assertIsInstance(call.func, ast.Name)
+                    self.assertFalse(call.args, example)
+                    self.assertIn(call.func.id, self.tools)
+                    schema = self.tools[call.func.id]
+                    keys = {kw.arg for kw in call.keywords}
+                    self.assertEqual(len(keys), len(call.keywords), example)
+                    self.assertLessEqual(keys, set(schema.get("properties", {})), example)
+                    self.assertLessEqual(set(schema.get("required", [])), keys, example)
+
+    def test_201_open_cases_require_partial_coverage_in_both_reports(self):
+        properties = self.tools["list_cases"]["properties"]
+        self.assertEqual(set(properties), {"status", "limit"})
+        limit = properties["limit"]
+        self.assertEqual((limit["default"], limit["maximum"]), (25, 200))
+        cases = [{"id": i, "status": "open"} for i in range(1, 202)]
+        # Keep the real list_cases and response cap, replacing only the vendor GET.
+        client = object.__new__(server.MyCaseClient)
+        for name in ("case_status_briefing", "billing_cycle_review"):
+            with self.subTest(prompt=name):
+                text = self.prompts[name]
+                example = re.findall(r"`(list_cases\([^`]+\))`", text)
+                self.assertEqual(len(example), 1)
+                call = ast.parse(example[0], mode="eval").body
+                args = {kw.arg: ast.literal_eval(kw.value) for kw in call.keywords}
+                self.assertEqual(args, {"status": "open", "limit": limit["maximum"]})
+                with (
+                    patch.object(client, "get", return_value=cases) as get,
+                    patch.object(server, "MyCaseClient", return_value=client),
+                ):
+                    result = asyncio.run(server.mcp.call_tool("list_cases", args))
+                get.assert_called_once_with(
+                    "/cases", {"filter[status]": "open", "page_size": args["limit"]}
+                )
+                self.assertFalse(result.is_error)
+                rows = json.loads(result.content[0].text)
+                self.assertEqual(rows, cases[:200])
+                self.assertLess(len(rows), len(cases))
+                self.assertIn("at least the requested limit", text)
+                self.assertIn('label the report "partial coverage"', text)
+                self.assertIn("lower bound", text)
+                self.assertIn(f"at least {len(rows)} open cases", text)
+                self.assertIn("request the remaining pages", text)
+                self.assertNotRegex(text, r"list all open|full open matter list")
+
+    def test_resource_classifies_each_registered_tool_once(self):
+        section = self.notes.split("## Tool classification")[1].split("##")[0]
+        self.assertCountEqual(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", section), self.tools)
