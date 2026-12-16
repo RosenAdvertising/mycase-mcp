@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MyCase API v1 client. Handles OAuth tokens, auto-refresh, and all API operations."""
+"""MyCase API v1 client. Handles OAuth tokens, auto-refresh and requests."""
 
 import json
 import math
@@ -20,6 +20,10 @@ from mycase_mcp.url_validation import destination_url, document_path
 
 from mycase_mcp.private_file import write_private_file
 
+MAX_RATE_RETRIES = 3
+RATE_WAIT_BUDGET = 60
+REQUEST_TIMEOUT = 30
+
 BASE_URL = "https://external-integrations.mycase.com/v1"
 AUTH_URL = "https://auth.mycase.com/login_sessions/new"
 TOKEN_URL = "https://auth.mycase.com/tokens"
@@ -29,9 +33,7 @@ CONFIG_DIR = Path.home() / ".mycase-mcp"
 # one token file. Serialize rotation so concurrent 401s refresh the vendor once.
 _TOKEN_REFRESH_LOCK = Lock()
 
-# Resolve credentials through the pluggable store (OS keyring -> .env file).
-credentials.load_into_environ(["MYCASE_CLIENT_ID", "MYCASE_CLIENT_SECRET"])
-
+# Discovery needs no access to the OS keyring or the user's credential file.
 CLIENT_ID = os.environ.get("MYCASE_CLIENT_ID", "")
 CLIENT_SECRET = os.environ.get("MYCASE_CLIENT_SECRET", "")
 
@@ -56,13 +58,21 @@ class ArgumentValidationError(MyCaseToolError):
     """Locally rejected tool arguments with a fixed, safe message."""
 
 
+class DocumentPathError(ArgumentValidationError):
+    """The supplied path is not a safe relative folder or filename."""
+
+
+class DestinationError(ArgumentValidationError):
+    """The callback URL does not meet the configured destination policy."""
+
+
 class PathValidationError(MyCaseToolError):
     """Only the reviewed identifier form crosses the public error boundary."""
 
     def __init__(self, parameter: str):
         super().__init__(
-            f"Invalid argument '{parameter}': use a non-empty plain identifier "
-            "(ASCII letters, digits, -, _, ., ~); not . or .."
+            f"Invalid argument '{parameter}'. Use a non-empty plain identifier "
+            "(ASCII letters, digits, -, _, ., ~), not . or .."
         )
 
 
@@ -90,7 +100,8 @@ class AccessDeniedError(MyCaseToolError):
 
 
 class TransportOutcomeUnknownError(MyCaseToolError):
-    def __init__(self, method):
+    def __init__(self, method, *, timeout=False):
+        self.timeout = timeout
         super().__init__(
             f"MyCase {method} request outcome is unknown. Check whether it completed before retrying."
         )
@@ -124,7 +135,8 @@ class VendorHTTPError(MyCaseToolError):
 
 
 class RateLimitedError(MyCaseToolError):
-    def __init__(self, retry_after: int):
+    def __init__(self, retry_after: int, retries: int = 0):
+        self.retries = retries
         self.retry_after = max(1, retry_after)
         super().__init__(
             f"MyCase rate limit reached. Retry after {self.retry_after} seconds."
@@ -174,18 +186,49 @@ def _json_response(resp):
 
 
 def _cap_list_response(payload, limit):
-    """Return at most ``limit`` collection records without changing envelopes."""
+    """Cap known collection shapes without inferring completeness from a short batch."""
     if isinstance(payload, list):
-        return payload[:limit]
-    if isinstance(payload, dict):
-        capped = dict(payload)
-        for key in ("data", "items", "list_options"):
-            values = payload.get(key)
-            if isinstance(values, list):
-                capped[key] = values[:limit]
-                break
-        return capped
-    return payload
+        payload = {"data": payload}
+    if not isinstance(payload, dict):
+        raise VendorHTTPError(200, "invalid_response")
+    key = next(
+        (
+            k
+            for k in ("data", "items", "list_options", "results")
+            if isinstance(payload.get(k), list)
+        ),
+        None,
+    )
+    if key is None:
+        raise VendorHTTPError(200, "invalid_response")
+    rows = payload[key]
+    batch = rows[:limit]
+    meta = dict(payload["meta"]) if isinstance(payload.get("meta"), dict) else {}
+    more = None
+    if len(rows) > limit:
+        meta["truncated"] = True
+    for source in (payload, meta):
+        for flag in ("has_more", "hasMore"):
+            if source.get(flag) is True:
+                more = True
+            elif source.get(flag) is False and more is None:
+                more = False
+        if source.get("next") or source.get("truncated") is True:
+            more = True
+        for field, size in (
+            ("totalCount", len(batch)),
+            ("total_count", len(batch)),
+            ("totalPages", 1),
+        ):
+            total = source.get(field)
+            if isinstance(total, int) and total > size:
+                more = True
+    meta.update(
+        returned=len(batch),
+        requested_limit=limit,
+        has_more=more,
+    )
+    return {**payload, key: batch, "meta": meta}
 
 
 class TokenManager:
@@ -224,22 +267,26 @@ class TokenManager:
     def _refresh(self):
         if not self.refresh_token:
             raise ReauthorizationRequiredError()
-        if not CLIENT_ID or not CLIENT_SECRET:
+        client_id = CLIENT_ID or credentials.get_secret("MYCASE_CLIENT_ID")
+        client_secret = CLIENT_SECRET or credentials.get_secret("MYCASE_CLIENT_SECRET")
+        if not client_id or not client_secret:
             raise MissingCredentialsError("client_credentials")
         try:
             resp = requests.post(
                 TOKEN_URL,
                 data={
-                    "client_id": CLIENT_ID,
-                    "client_secret": CLIENT_SECRET,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
                     "grant_type": "refresh_token",
                     "refresh_token": self.refresh_token,
                 },
                 allow_redirects=False,
-                timeout=30,
+                timeout=REQUEST_TIMEOUT,
             )
-        except (requests.Timeout, requests.ConnectionError):
-            raise TransportOutcomeUnknownError("POST token refresh") from None
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            raise TransportOutcomeUnknownError(
+                "POST token refresh", timeout=isinstance(exc, requests.Timeout)
+            ) from None
         if resp.status_code == 200:
             new_tokens = _json_response(resp)
             if "refresh_token" not in new_tokens:
@@ -288,11 +335,13 @@ class MyCaseClient:
                 params=params,
                 json=json_body,
                 allow_redirects=False,
-                timeout=30,
+                timeout=REQUEST_TIMEOUT,
             )
-        except (requests.Timeout, requests.ConnectionError):
+        except (requests.Timeout, requests.ConnectionError) as exc:
             if method.upper() != "GET":
-                raise TransportOutcomeUnknownError(method.upper()) from None
+                raise TransportOutcomeUnknownError(
+                    method.upper(), timeout=isinstance(exc, requests.Timeout)
+                ) from None
             raise
 
         if resp.status_code == 401 and retry:
@@ -308,10 +357,10 @@ class MyCaseClient:
                 _retry_sleep=_retry_sleep,
             )
 
-        if resp.status_code == 429 and _rate_retries < 3:
+        if resp.status_code == 429 and _rate_retries < MAX_RATE_RETRIES:
             retry_after = _retry_after_seconds(resp)
-            if _retry_sleep + retry_after > 60:
-                raise RateLimitedError(_safe_retry_after(resp))
+            if _retry_sleep + retry_after > RATE_WAIT_BUDGET:
+                raise RateLimitedError(retry_after, _rate_retries)
             time.sleep(retry_after)
             return self._request(
                 method,
@@ -324,7 +373,7 @@ class MyCaseClient:
             )
 
         if resp.status_code == 429:
-            raise RateLimitedError(_safe_retry_after(resp))
+            raise RateLimitedError(_safe_retry_after(resp), _rate_retries)
 
         if resp.status_code == 403:
             raise AccessDeniedError()
@@ -758,7 +807,7 @@ class MyCaseClient:
         try:
             document_path(path)
         except ValueError as exc:
-            raise ArgumentValidationError(str(exc)) from None
+            raise DocumentPathError(str(exc)) from None
         body = {"filename": filename, "path": path}
         if description:
             body["description"] = description
@@ -774,7 +823,7 @@ class MyCaseClient:
         try:
             document_path(path)
         except ValueError as exc:
-            raise ArgumentValidationError(str(exc)) from None
+            raise DocumentPathError(str(exc)) from None
         body = {"filename": filename, "path": path}
         if description:
             body["description"] = description
@@ -1128,6 +1177,10 @@ class MyCaseClient:
         )
 
     def create_case_subfolder(self, case_id, path):
+        try:
+            document_path(path)
+        except ValueError as exc:
+            raise DocumentPathError(str(exc)) from None
         return self.post(
             f"/cases/{_path_id(case_id, 'case_id')}/subfolders", {"path": path}
         )
@@ -1145,7 +1198,7 @@ class MyCaseClient:
         try:
             destination_url(url)
         except ValueError as exc:
-            raise ArgumentValidationError(str(exc)) from None
+            raise DestinationError(str(exc)) from None
         return self.post(
             "/webhooks/subscriptions", {"model": model, "url": url, "actions": actions}
         )

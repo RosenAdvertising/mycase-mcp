@@ -1,0 +1,72 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rosenadvertising/mycase-mcp",
+  "title": "MyCase Practice Management",
+  "description": "Work with MyCase cases, clients, tasks, billing records and documents.",
+  "repository": {
+    "url": "https://github.com/RosenAdvertising/mycase-mcp",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "mycase-mcp",
+      "version": "0.3.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "MYCASE_CLIENT_ID",
+          "description": "OAuth client ID, unless stored by setup.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "MYCASE_CLIENT_SECRET",
+          "description": "OAuth client secret, unless stored by setup.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "MYCASE_MCP_USE_KEYRING",
+          "description": "Set to 0 to disable OS keyring storage.",
+          "default": "1",
+          "isRequired": false
+        },
+        {
+          "name": "MYCASE_ALLOWED_DESTINATION_HOSTS",
+          "description": "Administrator-approved webhook destination hosts.",
+          "isRequired": false
+        },
+        {
+          "name": "MYCASE_MCP_TRANSPORT",
+          "description": "Transport mode.",
+          "default": "stdio",
+          "isRequired": false
+        },
+        {
+          "name": "MYCASE_MCP_HOST",
+          "description": "HTTP bind address.",
+          "default": "127.0.0.1",
+          "isRequired": false
+        },
+        {
+          "name": "PORT",
+          "description": "HTTP port.",
+          "default": "8080",
+          "isRequired": false
+        },
+        {
+          "name": "MYCASE_MCP_ALLOWED_HOSTS",
+          "description": "Allowed HTTP Host values for non-loopback bindings.",
+          "isRequired": false
+        },
+        {
+          "name": "MYCASE_MCP_ALLOWED_ORIGINS",
+          "description": "Allowed browser origins for non-loopback bindings.",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

@@ -13,11 +13,11 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mycase_mcp import client, server
 
 SETUP = (
-    "MyCase is not configured. Run mycase-mcp-setup to connect your account "
+    "AUTH_FAILED: MyCase is not configured. Run mycase-mcp-setup to connect your account "
     "and configure the required OAuth credentials, then restart mycase-mcp."
 )
 REAUTHORIZE = (
-    "The MyCase authorization expired or was rejected. "
+    "AUTH_FAILED: The MyCase authorization expired or was rejected. "
     "Run mycase-mcp-setup to reauthorize the account."
 )
 PRIVATE = "private-token private@example.test https://example.test/?key=private"
@@ -69,28 +69,32 @@ def test_missing_credentials_exact_result(monkeypatch, tmp_path):
         (
             400,
             {"code": "invalid_request", "message": PRIVATE},
-            "MyCase API returned HTTP 400: request rejected.",
+            "VALIDATION_ERROR: MyCase rejected the request (HTTP 400). Check the fields for who_am_i.",
         ),
         (
             403,
             {"error": PRIVATE},
-            "MyCase access denied: the connected account lacks permission for this action (or the authorization expired; re-run mycase-mcp-setup if so).",
+            "PERMISSION_DENIED: MyCase denied access. Check the connected account's permissions.",
         ),
         (
             404,
             {"message": PRIVATE},
-            "The requested MyCase record was not found (HTTP 404). Check the record ID.",
+            "NOT_FOUND: MyCase found no record for who_am_i. Check the record ID and account.",
         ),
-        (500, {"code": PRIVATE}, "MyCase API returned HTTP 500: request failed."),
+        (
+            500,
+            {"code": PRIVATE},
+            "UPSTREAM_ERROR: MyCase request failed (HTTP 500). Check the outcome before retrying.",
+        ),
         (
             500,
             {"code": [PRIVATE], "error": {"code": {"private": PRIVATE}}},
-            "MyCase API returned HTTP 500: request failed.",
+            "UPSTREAM_ERROR: MyCase request failed (HTTP 500). Check the outcome before retrying.",
         ),
         (
             422,
             {"error": {"code": "invalid_request", "message": PRIVATE}},
-            "MyCase API returned HTTP 422: request rejected.",
+            "VALIDATION_ERROR: MyCase rejected the request (HTTP 422). Check the fields for who_am_i.",
         ),
     ],
 )
@@ -114,8 +118,7 @@ def test_auth_rejection_and_repeated_401(fake_http, monkeypatch, refresh_status)
         ),
     )
     expected = (
-        "MyCase access denied: the connected account lacks permission for this action "
-        "(or the authorization expired; re-run mycase-mcp-setup if so)."
+        "PERMISSION_DENIED: MyCase denied access. Check the connected account's permissions."
         if refresh_status == 403
         else REAUTHORIZE
     )
@@ -138,7 +141,10 @@ def test_expired_access_without_refresh_requires_reauthorization(
 )
 def test_rate_limit_retry_hint_exact_result(fake_http, header, seconds):
     fake_http(429, {"message": PRIVATE}, retry=header)
-    assert _call() == f"MyCase rate limit reached. Retry after {seconds} seconds."
+    assert (
+        _call()
+        == f"RATE_LIMITED: MyCase rate limit reached after {3 if seconds <= 10 else 0} automatic rate retries. Retry after {seconds} seconds."
+    )
 
 
 def test_refresh_rate_limit_has_retry_hint(fake_http, monkeypatch):
@@ -152,7 +158,10 @@ def test_refresh_rate_limit_has_retry_hint(fake_http, monkeypatch):
             json=lambda: {"message": PRIVATE},
         ),
     )
-    assert _call() == "MyCase rate limit reached. Retry after 9 seconds."
+    assert (
+        _call()
+        == "RATE_LIMITED: MyCase rate limit reached after 0 automatic rate retries. Retry after 9 seconds."
+    )
 
 
 @pytest.mark.parametrize(
@@ -161,18 +170,22 @@ def test_refresh_rate_limit_has_retry_hint(fake_http, monkeypatch):
         (
             "get_case",
             {"case_id": PRIVATE, PRIVATE: PRIVATE},
-            "Invalid argument 'case_id': expected integer.",
+            "VALIDATION_ERROR: Invalid argument 'case_id'. Supply integer.",
         ),
-        ("get_case", {}, "Invalid argument 'case_id': expected integer."),
+        (
+            "get_case",
+            {},
+            "VALIDATION_ERROR: Invalid argument 'case_id'. Supply integer.",
+        ),
         (
             "list_cases",
             {"limit": 201},
-            "Invalid argument 'limit': expected integer between 1 and 200.",
+            "VALIDATION_ERROR: Invalid argument 'limit'. Supply integer between 1 and 200.",
         ),
         (
             "list_cases",
             {"limit": 0},
-            "Invalid argument 'limit': expected integer between 1 and 200.",
+            "VALIDATION_ERROR: Invalid argument 'limit'. Supply integer between 1 and 200.",
         ),
     ],
 )
@@ -185,10 +198,13 @@ def test_argument_errors_are_exact_and_safe(caplog, name, arguments, expected):
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (requests.Timeout(PRIVATE), "MyCase request timed out. Retry shortly."),
+        (
+            requests.Timeout(PRIVATE),
+            "TIMEOUT: MyCase request timed out. Retry shortly.",
+        ),
         (
             requests.ConnectionError(PRIVATE),
-            "Could not connect to MyCase. Check connectivity and retry.",
+            "UPSTREAM_ERROR: Could not connect to MyCase. Check connectivity and retry.",
         ),
         (client.MyCaseToolError(PRIVATE), "Error executing tool who_am_i"),
         (RuntimeError(PRIVATE), "Error executing tool who_am_i"),
@@ -218,7 +234,10 @@ def test_non_json_vendor_response_is_classified(fake_http):
         raise ValueError(PRIVATE)
 
     response.json = invalid_json
-    assert _call() == "MyCase API returned HTTP 200: response was not valid JSON."
+    assert (
+        _call()
+        == "UPSTREAM_ERROR: MyCase returned an unexpected response. Check the outcome before retrying."
+    )
 
 
 @pytest.mark.parametrize("method", ["GET", "POST", "PUT", "DELETE"])
@@ -250,7 +269,10 @@ def test_all_requests_have_timeout_and_redirects_disabled(
 @pytest.mark.parametrize("status", [302, 307, 308])
 def test_redirect_never_reports_success_even_with_json_body(fake_http, status):
     fake_http(status, {"success": True, "access_token": "private-token"})
-    assert _call() == f"MyCase API returned HTTP {status}: request failed."
+    assert (
+        _call()
+        == f"UPSTREAM_ERROR: MyCase request failed (HTTP {status}). Check the outcome before retrying."
+    )
 
 
 @pytest.mark.parametrize("status", [302, 307, 308])
@@ -270,7 +292,10 @@ def test_token_refresh_redirect_is_rejected_even_with_json_body(
         return response
 
     monkeypatch.setattr(requests, "post", post)
-    assert _call() == f"MyCase API returned HTTP {status}: request failed."
+    assert (
+        _call()
+        == f"UPSTREAM_ERROR: MyCase request failed (HTTP {status}). Check the outcome before retrying."
+    )
     assert calls == [(client.TOKEN_URL, 30, False)]
 
 
@@ -328,12 +353,13 @@ def test_timeout_and_connection_outcomes_are_method_aware(
         monkeypatch.setattr(requests.Session, "request", fail)
         if method == "GET":
             expected = (
-                "MyCase request timed out. Retry shortly."
+                "TIMEOUT: MyCase request timed out. Retry shortly."
                 if failure_type is requests.Timeout
-                else "Could not connect to MyCase. Check connectivity and retry."
+                else "UPSTREAM_ERROR: Could not connect to MyCase. Check connectivity and retry."
             )
             assert _call() == expected
         else:
+            code = "TIMEOUT" if failure_type is requests.Timeout else "UPSTREAM_ERROR"
             name = {
                 "POST": "create_case",
                 "PUT": "update_case",
@@ -348,7 +374,7 @@ def test_timeout_and_connection_outcomes_are_method_aware(
             )
             assert (
                 _call(name, args)
-                == f"MyCase {method} request outcome is unknown. Check whether it completed before retrying."
+                == f"{code}: MyCase {method} request outcome is unknown. Check whether it completed before retrying."
             )
 
 
@@ -386,7 +412,10 @@ def test_retry_after_over_60_is_advised_without_sleep(
     fake_http(429, {}, retry=header)
     sleeps = []
     monkeypatch.setattr(client.time, "sleep", sleeps.append)
-    assert _call() == f"MyCase rate limit reached. Retry after {hint} seconds."
+    assert (
+        _call()
+        == f"RATE_LIMITED: MyCase rate limit reached after 0 automatic rate retries. Retry after {hint} seconds."
+    )
     assert sleeps == []
 
 
@@ -401,7 +430,10 @@ def test_retry_after_cumulative_budget_does_not_exceed_60(fake_http, monkeypatch
 
     monkeypatch.setattr(requests.Session, "request", repeated)
     monkeypatch.setattr(client.time, "sleep", sleeps.append)
-    assert _call() == "MyCase rate limit reached. Retry after 31 seconds."
+    assert (
+        _call()
+        == "RATE_LIMITED: MyCase rate limit reached after 1 automatic rate retries. Retry after 31 seconds."
+    )
     assert sleeps == [31]
     assert len(calls) == 2
 
@@ -421,7 +453,10 @@ def test_retry_budget_survives_token_refresh(fake_http, monkeypatch):
     )
     sleeps = []
     monkeypatch.setattr(client.time, "sleep", sleeps.append)
-    assert _call() == "MyCase rate limit reached. Retry after 31 seconds."
+    assert (
+        _call()
+        == "RATE_LIMITED: MyCase rate limit reached after 1 automatic rate retries. Retry after 31 seconds."
+    )
     assert sleeps == [31]
     assert responses == []
 

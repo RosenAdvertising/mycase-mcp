@@ -127,7 +127,7 @@ def test_modern_discovery_is_sessionless_and_declares_actual_capabilities() -> N
     }
     assert "extensions" not in result["capabilities"]
     assert result["_meta"][SERVER_INFO_META_KEY]["name"] == "mycase-mcp"
-    assert result["_meta"][SERVER_INFO_META_KEY]["version"] == "0.2.0"
+    assert result["_meta"][SERVER_INFO_META_KEY]["version"] == "0.3.0"
 
 
 def test_client_defaults_modern_and_retains_legacy_negotiation() -> None:
@@ -168,12 +168,17 @@ def test_cacheable_results_are_complete_private_and_deterministic() -> None:
     assert len(first_names) == 112
     assert all(tool["inputSchema"]["type"] == "object" for tool in first_tools["tools"])
     assert len(prompts["prompts"]) == 3
-    assert [item["uri"] for item in resources["resources"]] == [
+    assert {item["uri"] for item in resources["resources"]} == {
         "mycase://practice_areas",
         "mycase://case_stages",
         "mycase://security-notes",
+        "mycase://capabilities",
+        "mycase://guide/workflows",
+        "mycase://reference/safety",
+    }
+    assert [item["uriTemplate"] for item in templates["resourceTemplates"]] == [
+        "mycase://schema/{entity}"
     ]
-    assert templates["resourceTemplates"] == []
 
 
 def test_resource_read_cache_hints_and_not_found_error() -> None:
@@ -196,11 +201,9 @@ def test_resource_read_cache_hints_and_not_found_error() -> None:
 
 
 def test_modern_tool_result_is_complete(monkeypatch) -> None:
-    class StubMyCaseClient:
-        def list_staff(self, page_size: int = 50) -> list[dict[str, Any]]:
-            return [{"id": 7, "role": "staff"}][:page_size]
-
-    monkeypatch.setattr(server, "MyCaseClient", StubMyCaseClient)
+    client = object.__new__(server.MyCaseClient)
+    monkeypatch.setattr(client, "get", lambda *args: [{"id": 7, "role": "staff"}])
+    monkeypatch.setattr(server, "MyCaseClient", lambda: client)
     response = asyncio.run(
         _post_modern(
             "tools/call",
@@ -209,7 +212,14 @@ def test_modern_tool_result_is_complete(monkeypatch) -> None:
     )
     result = _result(response)
     assert result["resultType"] == "complete"
-    assert json.loads(result["content"][0]["text"]) == [{"id": 7, "role": "staff"}]
+    assert (
+        json.loads(result["content"][0]["text"])
+        == result["structuredContent"]
+        == {
+            "data": [{"id": 7, "role": "staff"}],
+            "meta": {"returned": 1, "requested_limit": 1, "has_more": None},
+        }
+    )
 
 
 def test_raw_modern_requests_carry_protocol_method_and_name_headers() -> None:
