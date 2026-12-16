@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from mcp import Client
+from mcp_text import require_text
 
 from mycase_mcp import server
 
@@ -19,10 +20,10 @@ async def _guidance():
         for prompt in (await client.list_prompts()).prompts:
             args = {a.name: "42" for a in prompt.arguments or []}
             result = await client.get_prompt(prompt.name, arguments=args)
-            body = "\n".join(m.content.text for m in result.messages)
+            body = "\n".join(require_text(m.content) for m in result.messages)
             prompts[prompt.name] = (prompt.description or "") + "\n" + body
         notes = await client.read_resource("mycase://security-notes")
-        return tools, prompts, notes.contents[0].text
+        return tools, prompts, require_text(notes.contents[0])
 
 
 class TestWorkflows(unittest.TestCase):
@@ -109,8 +110,11 @@ class TestWorkflows(unittest.TestCase):
                 missing = {row["id"] for row in export} - known.keys()
                 self.assertEqual(missing, {201})
                 lookup = re.search(r"`(get_case\([^`]+\))`", text)
-                self.assertIsNotNone(lookup)
+                assert lookup is not None
                 call = ast.parse(lookup[1], mode="eval").body
+                assert isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                key = call.keywords[0].arg
+                assert key is not None
                 self.assertEqual(ast.unparse(call), "get_case(case_id=missing_id)")
                 self.assertIn(lookup[0] + " before totals", text)
                 with (
@@ -118,9 +122,7 @@ class TestWorkflows(unittest.TestCase):
                     patch.object(server, "MyCaseClient", return_value=client),
                 ):
                     result = asyncio.run(
-                        server.mcp.call_tool(
-                            call.func.id, {call.keywords[0].arg: missing.pop()}
-                        )
+                        server.mcp.call_tool(call.func.id, {key: missing.pop()})
                     )
                 get.assert_called_once_with("/cases/201")
                 self.assertFalse(result.is_error)

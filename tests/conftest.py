@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 from mcp import Client
+from mcp_text import require_text
 
 from mycase_mcp import client, fields, server
 
@@ -39,6 +40,7 @@ def gold_adapter(monkeypatch):
         samples = {}
         for tool in tools:
             name = tool.name
+            assert tool.meta is not None, name
             meta = {"group": tool.meta["group"]}
             if name.startswith("list_"):
                 meta["pagination"] = {
@@ -76,7 +78,7 @@ def gold_adapter(monkeypatch):
                 payload = {"message": marker, "code": marker}
                 result = await session_client.call_tool("get_case", {"case_id": 101})
                 assert result.is_error
-                return result.content[0].text
+                return require_text(result.content[0])
 
             yield SimpleNamespace(
                 server=server.mcp,

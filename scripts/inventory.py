@@ -17,6 +17,17 @@ def replace_section(markdown, name, body):
     return f"{before}{start}\n\n{body}\n\n{end}{after}"
 
 
+def markdown_table(rows):
+    """Pad the inventory columns to match Prettier's Markdown tables."""
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    separator = ["-" * width for width in widths]
+    lines = []
+    for row in [rows[0], separator, *rows[1:]]:
+        cells = (text.ljust(width) for text, width in zip(row, widths, strict=True))
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 async def render(markdown):
     capabilities = json.loads(await server.capabilities_resource())
     tools = capabilities["tools"]
@@ -29,26 +40,28 @@ async def render(markdown):
     )
     markdown = replace_section(markdown, "scope", summary)
     effects = {"R": "Read", "W": "Write", "D": "Delete"}
-    rows = ["| Tool | Group | Effect | Purpose |", "|---|---|---|---|"]
+    rows = [("Tool", "Group", "Effect", "Purpose")]
     for t in await server.mcp.list_tools():
         entry = tools[t.name]
         group = entry["group"].replace("-", " ").capitalize()
         effect = effects[entry["class"]]
+        if not t.description:
+            raise ValueError(f"Missing description for tool {t.name}")
         purpose = t.description.removesuffix(
             " Later records are unreachable by this tool."
         )
-        rows.append(f"| `{t.name}` | {group} | {effect} | {purpose} |")
-    markdown = replace_section(markdown, "tools", "\n".join(rows))
-    rows = ["| Prompt | Arguments | Outcome |", "|---|---|---|"]
+        rows.append((f"`{t.name}`", group, effect, purpose))
+    markdown = replace_section(markdown, "tools", markdown_table(rows))
+    rows = [("Prompt", "Arguments", "Outcome")]
     for p in await server.mcp.list_prompts():
         args = ", ".join(f"`{name}`" for name in capabilities["prompts"][p.name])
-        rows.append(f"| `{p.name}` | {args or 'None'} | {p.description} |")
-    markdown = replace_section(markdown, "prompts", "\n".join(rows))
-    rows = ["| Resource URI | Format | Contents |", "|---|---|---|"]
+        rows.append((f"`{p.name}`", args or "None", p.description or ""))
+    markdown = replace_section(markdown, "prompts", markdown_table(rows))
+    rows = [("Resource URI", "Format", "Contents")]
     for r in [*await server.mcp.list_resources(), *templates]:
         uri = r.uri if hasattr(r, "uri") else r.uri_template
-        rows.append(f"| `{uri}` | {r.mime_type} | {r.description} |")
-    return replace_section(markdown, "resources", "\n".join(rows))
+        rows.append((f"`{uri}`", r.mime_type or "", r.description or ""))
+    return replace_section(markdown, "resources", markdown_table(rows))
 
 
 if __name__ == "__main__":

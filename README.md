@@ -12,8 +12,8 @@ A synthetic MyCase response shows one returned case. The source gave no indicati
 
 ```json
 {
-  "data": [{"id": 101, "name": "Example matter", "status": "open"}],
-  "meta": {"returned": 1, "requested_limit": 25, "has_more": null}
+  "data": [{ "id": 101, "name": "Example matter", "status": "open" }],
+  "meta": { "returned": 1, "requested_limit": 25, "has_more": null }
 }
 ```
 
@@ -57,17 +57,17 @@ Enter the OAuth client ID and secret from the app. Authorize the intended accoun
 
 Use the following settings in the server process environment. [`.env.example`](.env.example) lists the names and defaults.
 
-| Variable | Required | Purpose and source |
-|---|---|---|
-| `MYCASE_CLIENT_ID` | Stored or supplied | OAuth client ID from your MyCase app. |
-| `MYCASE_CLIENT_SECRET` | Stored or supplied | OAuth secret from your MyCase app. |
-| `MYCASE_MCP_USE_KEYRING` | No | Defaults to 1. Set to 0 to use file storage. |
-| `MYCASE_ALLOWED_DESTINATION_HOSTS` | For webhooks | Comma-separated HTTPS destination hosts approved by your administrator. |
-| `MYCASE_MCP_TRANSPORT` | No | Choose `stdio` (default) or `streamable-http`. |
-| `MYCASE_MCP_HOST` | No | HTTP bind address, default `127.0.0.1`. |
-| `PORT` | No | Integer HTTP port, default 8080. |
-| `MYCASE_MCP_ALLOWED_HOSTS` | For non-loopback HTTP | Comma-separated Host values such as `mcp.example.com:8080` from your proxy configuration. |
-| `MYCASE_MCP_ALLOWED_ORIGINS` | No | Comma-separated browser origins from your deployment. On non-loopback, leaving it empty rejects requests carrying an Origin header. |
+| Variable                           | Required              | Purpose and source                                                                                                                  |
+| ---------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `MYCASE_CLIENT_ID`                 | Stored or supplied    | OAuth client ID from your MyCase app.                                                                                               |
+| `MYCASE_CLIENT_SECRET`             | Stored or supplied    | OAuth secret from your MyCase app.                                                                                                  |
+| `MYCASE_MCP_USE_KEYRING`           | No                    | Defaults to 1. Set to 0 to use file storage.                                                                                        |
+| `MYCASE_ALLOWED_DESTINATION_HOSTS` | For webhooks          | Comma-separated HTTPS destination hosts approved by your administrator.                                                             |
+| `MYCASE_MCP_TRANSPORT`             | No                    | Choose `stdio` (default) or `streamable-http`.                                                                                      |
+| `MYCASE_MCP_HOST`                  | No                    | HTTP bind address, default `127.0.0.1`.                                                                                             |
+| `PORT`                             | No                    | Integer HTTP port, default 8080.                                                                                                    |
+| `MYCASE_MCP_ALLOWED_HOSTS`         | For non-loopback HTTP | Comma-separated Host values such as `mcp.example.com:8080` from your proxy configuration.                                           |
+| `MYCASE_MCP_ALLOWED_ORIGINS`       | No                    | Comma-separated browser origins from your deployment. On non-loopback, leaving it empty rejects requests carrying an Origin header. |
 
 ## Connect a client
 
@@ -111,7 +111,13 @@ Add this entry to `.cursor/mcp.json`.
   "mcpServers": {
     "mycase": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/mycase-mcp", "mycase-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/mycase-mcp",
+        "mycase-mcp"
+      ]
     }
   }
 }
@@ -141,120 +147,120 @@ Lists use the single-batch limits above. Writes include creating and changing re
 
 <!-- BEGIN tools -->
 
-| Tool | Group | Effect | Purpose |
-|---|---|---|---|
-| `who_am_i` | Identity | Read | Get the currently authenticated staff member's profile. |
-| `get_firm` | Identity | Read | Get this firm's profile and settings. |
-| `list_staff` | Identity | Read | List up to 200 staff members in this firm in one batch. |
-| `get_staff_member` | Identity | Read | Get a staff member by ID. |
-| `list_cases` | Cases | Read | List up to 200 cases in one batch. |
-| `get_case` | Cases | Read | Get a case by ID. |
-| `create_case` | Cases | Write | Create a case with an optional existing stage and practice area. |
-| `update_case` | Cases | Write | Update a case's name, status, description, or stage. |
-| `delete_case` | Cases | Delete | Delete a case by ID. |
-| `list_cases_for_client` | Cases | Read | List up to 200 cases associated with a client in one batch. |
-| `add_client_to_case` | Cases | Write | Add a client to a case with an optional role. |
-| `add_company_to_case` | Cases | Write | Add a company to a case with an optional role. |
-| `add_staff_to_case` | Cases | Write | Associate a staff member with a case. |
-| `list_clients` | Clients | Read | List up to 200 clients in one batch. |
-| `get_client` | Clients | Read | Get a client by ID. |
-| `create_client` | Clients | Write | Create a new client. |
-| `update_client` | Clients | Write | Update a client's details. |
-| `delete_client` | Clients | Delete | Delete a client by ID. |
-| `list_client_notes` | Clients | Read | List up to 200 notes for a client in one batch. |
-| `list_client_message_threads` | Clients | Read | List up to 200 message threads for a client in one batch. |
-| `list_companies` | Companies | Read | List up to 200 companies in one batch. |
-| `get_company` | Companies | Read | Get a company by ID. |
-| `create_company` | Companies | Write | Create a new company. |
-| `update_company` | Companies | Write | Update a company's details. |
-| `delete_company` | Companies | Delete | Delete a company by ID. |
-| `add_client_to_company` | Companies | Write | Associate a client with a company. |
-| `list_tasks` | Tasks | Read | List up to 200 tasks in one batch. |
-| `create_task` | Tasks | Write | Create a task for a staff member with a priority and due date. |
-| `update_task` | Tasks | Write | Update the name, due date, completion or priority of a task. |
-| `delete_task` | Tasks | Delete | Delete a task by ID. |
-| `assign_task_to_staff` | Tasks | Write | Assign a task to a staff member. |
-| `list_events` | Events | Read | List up to 200 calendar events in one batch. |
-| `create_event` | Events | Write | Create a calendar event for a staff member. |
-| `update_event` | Events | Write | Update a calendar event. |
-| `delete_event` | Events | Delete | Delete a calendar event by ID. |
-| `add_staff_to_event` | Events | Write | Add a staff member to a calendar event. |
-| `list_time_entries` | Time entries | Read | List up to 200 time entries in one batch. |
-| `get_time_entry` | Time entries | Read | Get a specific time entry by ID. |
-| `create_time_entry` | Time entries | Write | Log hours, rate and billing details for work on a case. |
-| `delete_time_entry` | Time entries | Delete | Delete a time entry by ID. |
-| `list_invoices` | Invoices | Read | List up to 200 invoices in one batch. |
-| `record_invoice_payment` | Invoices | Write | Post a payment to an invoice. Check for an existing payment before retrying. |
-| `list_invoice_payments` | Invoices | Read | List up to 200 invoice payments in one batch. |
-| `get_note` | Notes | Read | Get a note by ID. |
-| `update_note` | Notes | Write | Update the text, subject or date of a note. |
-| `delete_note` | Notes | Delete | Delete a note by ID. |
-| `list_case_notes` | Notes | Read | List up to 200 notes for a case in one batch. |
-| `create_case_note` | Notes | Write | Add a dated note to a case. |
-| `create_client_note` | Notes | Write | Add a dated note to a client. |
-| `create_company_note` | Notes | Write | Add a dated note to a company. |
-| `list_documents` | Documents | Read | List up to 200 documents, optionally filtered by case in one batch. |
-| `get_document` | Documents | Read | Get document metadata by ID. |
-| `update_document` | Documents | Write | Update a document's filename or description. |
-| `delete_document` | Documents | Delete | Delete a document by ID. |
-| `list_case_documents` | Documents | Read | List up to 200 documents for a case in one batch. |
-| `list_document_versions` | Documents | Read | List up to 200 versions of a document in one batch. |
-| `get_case_folder` | Documents | Read | Get the root document folder for a case. |
-| `upload_document` | Documents | Write | Start a firm document upload. Keep the short-lived upload URL private. |
-| `upload_case_document` | Documents | Write | Start a case document upload. Keep the short-lived upload URL private. |
-| `list_all_document_versions` | Documents | Read | List up to 200 document versions across the firm in one batch. |
-| `upload_document_version` | Documents | Write | Start a new version upload. Keep the short-lived upload URL private. |
-| `get_document_data` | Documents | Read | Get the latest document data or download link. Keep short-lived links private. |
-| `get_document_version_data` | Documents | Read | Get document data or a download link for one version. Keep short-lived links private. |
-| `delete_document_version` | Documents | Delete | Delete a specific version of a document. |
-| `list_leads` | Leads | Read | List up to 200 leads in one batch. |
-| `get_lead` | Leads | Read | Get a lead by ID. |
-| `create_lead` | Leads | Write | Create a new lead. |
-| `update_lead` | Leads | Write | Update the status or contact details of a lead. |
-| `create_message_thread` | Messaging | Write | Start a message thread and send the first message to its recipients. |
-| `create_case_message_thread` | Messaging | Write | Start a case message thread and send the first message to its recipients. |
-| `post_message` | Messaging | Write | Send a message to the participants in a thread. |
-| `list_case_stages` | Reference data | Read | List up to 200 case stages configured in this firm in one batch. |
-| `create_case_stage` | Reference data | Write | Create a new case stage. |
-| `update_case_stage` | Reference data | Write | Rename a case stage. |
-| `delete_case_stage` | Reference data | Delete | Delete a case stage by ID. |
-| `list_case_roles` | Reference data | Read | List up to 200 case roles in one batch. |
-| `list_referral_sources` | Reference data | Read | List up to 200 referral sources configured in this firm in one batch. |
-| `create_referral_source` | Reference data | Write | Create a new referral source. |
-| `list_locations` | Reference data | Read | List up to 200 locations in one batch. |
-| `create_location` | Reference data | Write | Create a new location. |
-| `update_location` | Reference data | Write | Update a location's name. |
-| `delete_location` | Reference data | Delete | Delete a location by ID. |
-| `list_people_groups` | Reference data | Read | List up to 200 people groups in one batch. |
-| `create_people_group` | Reference data | Write | Create a new people group. |
-| `update_people_group` | Reference data | Write | Rename a people group. |
-| `delete_people_group` | Reference data | Delete | Delete a people group by ID. |
-| `list_practice_areas` | Reference data | Read | List up to 200 practice areas defined in this firm in one batch. |
-| `create_practice_area` | Reference data | Write | Create a new practice area. |
-| `update_practice_area` | Reference data | Write | Rename a practice area. |
-| `delete_practice_area` | Reference data | Delete | Delete a practice area by ID. |
-| `list_custom_fields` | Reference data | Read | List up to 200 custom fields configured in this firm in one batch. |
-| `create_custom_field` | Reference data | Write | Create a custom field on cases, clients or leads. |
-| `get_custom_field` | Reference data | Read | Get a custom field by ID. |
-| `delete_custom_field` | Reference data | Delete | Delete a custom field by ID. |
-| `list_custom_field_options` | Reference data | Read | List up to 200 options for a list-type custom field in one batch. |
-| `create_custom_field_option` | Reference data | Write | Add an option to a list-type custom field. |
-| `update_custom_field_option` | Reference data | Write | Update an existing option on a list-type custom field. |
-| `delete_custom_field_option` | Reference data | Delete | Delete an option from a list-type custom field. |
-| `list_expenses` | Expenses | Read | List up to 200 expense entries in one batch. |
-| `get_expense` | Expenses | Read | Get a specific expense entry by ID. |
-| `create_expense` | Expenses | Write | Record a cost and quantity as an expense. |
-| `delete_expense` | Expenses | Delete | Delete an expense entry by ID. |
-| `list_calls` | Calls | Read | List up to 200 calls in the firm's call log in one batch. |
-| `create_call` | Calls | Write | Log a call in MyCase without placing a phone call. |
-| `update_call` | Calls | Write | Edit a call log entry. |
-| `delete_call` | Calls | Delete | Delete a call log entry by ID. |
-| `list_folder_documents` | Folders | Read | List up to 200 documents inside a specific folder in one batch. |
-| `list_folder_subfolders` | Folders | Read | List up to 200 subfolders inside a specific folder in one batch. |
-| `create_case_subfolder` | Folders | Write | Create a subfolder in the case document folder. |
-| `list_webhook_subscriptions` | Webhooks | Read | List up to 200 active webhook subscriptions for this firm in one batch. |
-| `create_webhook_subscription` | Webhooks | Write | Subscribe an approved HTTPS destination to future MyCase events. |
-| `delete_webhook_subscription` | Webhooks | Delete | Delete a webhook subscription by ID. |
+| Tool                          | Group          | Effect | Purpose                                                                               |
+| ----------------------------- | -------------- | ------ | ------------------------------------------------------------------------------------- |
+| `who_am_i`                    | Identity       | Read   | Get the currently authenticated staff member's profile.                               |
+| `get_firm`                    | Identity       | Read   | Get this firm's profile and settings.                                                 |
+| `list_staff`                  | Identity       | Read   | List up to 200 staff members in this firm in one batch.                               |
+| `get_staff_member`            | Identity       | Read   | Get a staff member by ID.                                                             |
+| `list_cases`                  | Cases          | Read   | List up to 200 cases in one batch.                                                    |
+| `get_case`                    | Cases          | Read   | Get a case by ID.                                                                     |
+| `create_case`                 | Cases          | Write  | Create a case with an optional existing stage and practice area.                      |
+| `update_case`                 | Cases          | Write  | Update a case's name, status, description, or stage.                                  |
+| `delete_case`                 | Cases          | Delete | Delete a case by ID.                                                                  |
+| `list_cases_for_client`       | Cases          | Read   | List up to 200 cases associated with a client in one batch.                           |
+| `add_client_to_case`          | Cases          | Write  | Add a client to a case with an optional role.                                         |
+| `add_company_to_case`         | Cases          | Write  | Add a company to a case with an optional role.                                        |
+| `add_staff_to_case`           | Cases          | Write  | Associate a staff member with a case.                                                 |
+| `list_clients`                | Clients        | Read   | List up to 200 clients in one batch.                                                  |
+| `get_client`                  | Clients        | Read   | Get a client by ID.                                                                   |
+| `create_client`               | Clients        | Write  | Create a new client.                                                                  |
+| `update_client`               | Clients        | Write  | Update a client's details.                                                            |
+| `delete_client`               | Clients        | Delete | Delete a client by ID.                                                                |
+| `list_client_notes`           | Clients        | Read   | List up to 200 notes for a client in one batch.                                       |
+| `list_client_message_threads` | Clients        | Read   | List up to 200 message threads for a client in one batch.                             |
+| `list_companies`              | Companies      | Read   | List up to 200 companies in one batch.                                                |
+| `get_company`                 | Companies      | Read   | Get a company by ID.                                                                  |
+| `create_company`              | Companies      | Write  | Create a new company.                                                                 |
+| `update_company`              | Companies      | Write  | Update a company's details.                                                           |
+| `delete_company`              | Companies      | Delete | Delete a company by ID.                                                               |
+| `add_client_to_company`       | Companies      | Write  | Associate a client with a company.                                                    |
+| `list_tasks`                  | Tasks          | Read   | List up to 200 tasks in one batch.                                                    |
+| `create_task`                 | Tasks          | Write  | Create a task for a staff member with a priority and due date.                        |
+| `update_task`                 | Tasks          | Write  | Update the name, due date, completion or priority of a task.                          |
+| `delete_task`                 | Tasks          | Delete | Delete a task by ID.                                                                  |
+| `assign_task_to_staff`        | Tasks          | Write  | Assign a task to a staff member.                                                      |
+| `list_events`                 | Events         | Read   | List up to 200 calendar events in one batch.                                          |
+| `create_event`                | Events         | Write  | Create a calendar event for a staff member.                                           |
+| `update_event`                | Events         | Write  | Update a calendar event.                                                              |
+| `delete_event`                | Events         | Delete | Delete a calendar event by ID.                                                        |
+| `add_staff_to_event`          | Events         | Write  | Add a staff member to a calendar event.                                               |
+| `list_time_entries`           | Time entries   | Read   | List up to 200 time entries in one batch.                                             |
+| `get_time_entry`              | Time entries   | Read   | Get a specific time entry by ID.                                                      |
+| `create_time_entry`           | Time entries   | Write  | Log hours, rate and billing details for work on a case.                               |
+| `delete_time_entry`           | Time entries   | Delete | Delete a time entry by ID.                                                            |
+| `list_invoices`               | Invoices       | Read   | List up to 200 invoices in one batch.                                                 |
+| `record_invoice_payment`      | Invoices       | Write  | Post a payment to an invoice. Check for an existing payment before retrying.          |
+| `list_invoice_payments`       | Invoices       | Read   | List up to 200 invoice payments in one batch.                                         |
+| `get_note`                    | Notes          | Read   | Get a note by ID.                                                                     |
+| `update_note`                 | Notes          | Write  | Update the text, subject or date of a note.                                           |
+| `delete_note`                 | Notes          | Delete | Delete a note by ID.                                                                  |
+| `list_case_notes`             | Notes          | Read   | List up to 200 notes for a case in one batch.                                         |
+| `create_case_note`            | Notes          | Write  | Add a dated note to a case.                                                           |
+| `create_client_note`          | Notes          | Write  | Add a dated note to a client.                                                         |
+| `create_company_note`         | Notes          | Write  | Add a dated note to a company.                                                        |
+| `list_documents`              | Documents      | Read   | List up to 200 documents, optionally filtered by case in one batch.                   |
+| `get_document`                | Documents      | Read   | Get document metadata by ID.                                                          |
+| `update_document`             | Documents      | Write  | Update a document's filename or description.                                          |
+| `delete_document`             | Documents      | Delete | Delete a document by ID.                                                              |
+| `list_case_documents`         | Documents      | Read   | List up to 200 documents for a case in one batch.                                     |
+| `list_document_versions`      | Documents      | Read   | List up to 200 versions of a document in one batch.                                   |
+| `get_case_folder`             | Documents      | Read   | Get the root document folder for a case.                                              |
+| `upload_document`             | Documents      | Write  | Start a firm document upload. Keep the short-lived upload URL private.                |
+| `upload_case_document`        | Documents      | Write  | Start a case document upload. Keep the short-lived upload URL private.                |
+| `list_all_document_versions`  | Documents      | Read   | List up to 200 document versions across the firm in one batch.                        |
+| `upload_document_version`     | Documents      | Write  | Start a new version upload. Keep the short-lived upload URL private.                  |
+| `get_document_data`           | Documents      | Read   | Get the latest document data or download link. Keep short-lived links private.        |
+| `get_document_version_data`   | Documents      | Read   | Get document data or a download link for one version. Keep short-lived links private. |
+| `delete_document_version`     | Documents      | Delete | Delete a specific version of a document.                                              |
+| `list_leads`                  | Leads          | Read   | List up to 200 leads in one batch.                                                    |
+| `get_lead`                    | Leads          | Read   | Get a lead by ID.                                                                     |
+| `create_lead`                 | Leads          | Write  | Create a new lead.                                                                    |
+| `update_lead`                 | Leads          | Write  | Update the status or contact details of a lead.                                       |
+| `create_message_thread`       | Messaging      | Write  | Start a message thread and send the first message to its recipients.                  |
+| `create_case_message_thread`  | Messaging      | Write  | Start a case message thread and send the first message to its recipients.             |
+| `post_message`                | Messaging      | Write  | Send a message to the participants in a thread.                                       |
+| `list_case_stages`            | Reference data | Read   | List up to 200 case stages configured in this firm in one batch.                      |
+| `create_case_stage`           | Reference data | Write  | Create a new case stage.                                                              |
+| `update_case_stage`           | Reference data | Write  | Rename a case stage.                                                                  |
+| `delete_case_stage`           | Reference data | Delete | Delete a case stage by ID.                                                            |
+| `list_case_roles`             | Reference data | Read   | List up to 200 case roles in one batch.                                               |
+| `list_referral_sources`       | Reference data | Read   | List up to 200 referral sources configured in this firm in one batch.                 |
+| `create_referral_source`      | Reference data | Write  | Create a new referral source.                                                         |
+| `list_locations`              | Reference data | Read   | List up to 200 locations in one batch.                                                |
+| `create_location`             | Reference data | Write  | Create a new location.                                                                |
+| `update_location`             | Reference data | Write  | Update a location's name.                                                             |
+| `delete_location`             | Reference data | Delete | Delete a location by ID.                                                              |
+| `list_people_groups`          | Reference data | Read   | List up to 200 people groups in one batch.                                            |
+| `create_people_group`         | Reference data | Write  | Create a new people group.                                                            |
+| `update_people_group`         | Reference data | Write  | Rename a people group.                                                                |
+| `delete_people_group`         | Reference data | Delete | Delete a people group by ID.                                                          |
+| `list_practice_areas`         | Reference data | Read   | List up to 200 practice areas defined in this firm in one batch.                      |
+| `create_practice_area`        | Reference data | Write  | Create a new practice area.                                                           |
+| `update_practice_area`        | Reference data | Write  | Rename a practice area.                                                               |
+| `delete_practice_area`        | Reference data | Delete | Delete a practice area by ID.                                                         |
+| `list_custom_fields`          | Reference data | Read   | List up to 200 custom fields configured in this firm in one batch.                    |
+| `create_custom_field`         | Reference data | Write  | Create a custom field on cases, clients or leads.                                     |
+| `get_custom_field`            | Reference data | Read   | Get a custom field by ID.                                                             |
+| `delete_custom_field`         | Reference data | Delete | Delete a custom field by ID.                                                          |
+| `list_custom_field_options`   | Reference data | Read   | List up to 200 options for a list-type custom field in one batch.                     |
+| `create_custom_field_option`  | Reference data | Write  | Add an option to a list-type custom field.                                            |
+| `update_custom_field_option`  | Reference data | Write  | Update an existing option on a list-type custom field.                                |
+| `delete_custom_field_option`  | Reference data | Delete | Delete an option from a list-type custom field.                                       |
+| `list_expenses`               | Expenses       | Read   | List up to 200 expense entries in one batch.                                          |
+| `get_expense`                 | Expenses       | Read   | Get a specific expense entry by ID.                                                   |
+| `create_expense`              | Expenses       | Write  | Record a cost and quantity as an expense.                                             |
+| `delete_expense`              | Expenses       | Delete | Delete an expense entry by ID.                                                        |
+| `list_calls`                  | Calls          | Read   | List up to 200 calls in the firm's call log in one batch.                             |
+| `create_call`                 | Calls          | Write  | Log a call in MyCase without placing a phone call.                                    |
+| `update_call`                 | Calls          | Write  | Edit a call log entry.                                                                |
+| `delete_call`                 | Calls          | Delete | Delete a call log entry by ID.                                                        |
+| `list_folder_documents`       | Folders        | Read   | List up to 200 documents inside a specific folder in one batch.                       |
+| `list_folder_subfolders`      | Folders        | Read   | List up to 200 subfolders inside a specific folder in one batch.                      |
+| `create_case_subfolder`       | Folders        | Write  | Create a subfolder in the case document folder.                                       |
+| `list_webhook_subscriptions`  | Webhooks       | Read   | List up to 200 active webhook subscriptions for this firm in one batch.               |
+| `create_webhook_subscription` | Webhooks       | Write  | Subscribe an approved HTTPS destination to future MyCase events.                      |
+| `delete_webhook_subscription` | Webhooks       | Delete | Delete a webhook subscription by ID.                                                  |
 
 <!-- END tools -->
 
@@ -262,11 +268,11 @@ Lists use the single-batch limits above. Writes include creating and changing re
 
 <!-- BEGIN prompts -->
 
-| Prompt | Arguments | Outcome |
-|---|---|---|
-| `case_status_briefing` | None | Prioritize overdue work, today's events and overdue invoices for open cases. |
-| `billing_cycle_review` | None | Identify unbilled time, draft invoices and unpaid amounts for open cases. |
-| `intake_new_client` | `case_description` | Check for duplicates and set up a client, case, first task and intake note. |
+| Prompt                 | Arguments          | Outcome                                                                      |
+| ---------------------- | ------------------ | ---------------------------------------------------------------------------- |
+| `case_status_briefing` | None               | Prioritize overdue work, today's events and overdue invoices for open cases. |
+| `billing_cycle_review` | None               | Identify unbilled time, draft invoices and unpaid amounts for open cases.    |
+| `intake_new_client`    | `case_description` | Check for duplicates and set up a client, case, first task and intake note.  |
 
 <!-- END prompts -->
 
@@ -276,15 +282,15 @@ Only practice areas and case stages read live firm data. The schema template use
 
 <!-- BEGIN resources -->
 
-| Resource URI | Format | Contents |
-|---|---|---|
-| `mycase://capabilities` | application/json | Discover live tools, effects, list limits, prompt arguments and fixed resource URIs. |
-| `mycase://guide/workflows` | text/markdown | Resolve IDs, choose filters and distinguish a capped batch from a complete review. |
-| `mycase://reference/safety` | text/markdown | Review permissions, tool effects, transport risks and error recovery. |
-| `mycase://security-notes` | text/markdown | Compatibility alias for the MyCase safety reference. |
-| `mycase://practice_areas` | application/json | First batch of up to 50 practice areas configured for the firm. |
-| `mycase://case_stages` | application/json | First batch of up to 50 case stages configured for the firm. |
-| `mycase://schema/{entity}` | application/json | Read input schemas for an entity listed in the workflow guide, such as case or time-entry. |
+| Resource URI                | Format           | Contents                                                                                   |
+| --------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| `mycase://capabilities`     | application/json | Discover live tools, effects, list limits, prompt arguments and fixed resource URIs.       |
+| `mycase://guide/workflows`  | text/markdown    | Resolve IDs, choose filters and distinguish a capped batch from a complete review.         |
+| `mycase://reference/safety` | text/markdown    | Review permissions, tool effects, transport risks and error recovery.                      |
+| `mycase://security-notes`   | text/markdown    | Compatibility alias for the MyCase safety reference.                                       |
+| `mycase://practice_areas`   | application/json | First batch of up to 50 practice areas configured for the firm.                            |
+| `mycase://case_stages`      | application/json | First batch of up to 50 case stages configured for the firm.                               |
+| `mycase://schema/{entity}`  | application/json | Read input schemas for an entity listed in the workflow guide, such as case or time-entry. |
 
 <!-- END resources -->
 
@@ -318,15 +324,15 @@ Registration requires a public HTTPS URL and an entry in `MYCASE_ALLOWED_DESTINA
 
 ## Troubleshooting
 
-| Symptom | Next step |
-|---|---|
-| Authorization fails or setup never receives the callback | Check the app credentials, exact redirect URI and availability of port 8766. Run setup again. |
-| Access denied or record missing | Check the active staff account, case permissions and record ID. |
-| Server missing in the client | Verify the absolute paths and configuration syntax, then restart the client. |
-| Rate limit reached | Wait the interval in the error before retrying. Requests use a 30-second timeout and do not follow redirects. |
-| Unexpected token or invalid JSON on startup | Run the server entry point over stdio. Keep setup, verification and shell output out of the protocol stream. |
-| HTTP startup fails or requests are refused | Check the transport name, integer port and allowed hosts and origins. Keep the default loopback address for local use. |
-| Write outcome unknown | Check MyCase for the change before resubmitting. Expected failures carry a code and a recovery step. |
+| Symptom                                                  | Next step                                                                                                              |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Authorization fails or setup never receives the callback | Check the app credentials, exact redirect URI and availability of port 8766. Run setup again.                          |
+| Access denied or record missing                          | Check the active staff account, case permissions and record ID.                                                        |
+| Server missing in the client                             | Verify the absolute paths and configuration syntax, then restart the client.                                           |
+| Rate limit reached                                       | Wait the interval in the error before retrying. Requests use a 30-second timeout and do not follow redirects.          |
+| Unexpected token or invalid JSON on startup              | Run the server entry point over stdio. Keep setup, verification and shell output out of the protocol stream.           |
+| HTTP startup fails or requests are refused               | Check the transport name, integer port and allowed hosts and origins. Keep the default loopback address for local use. |
+| Write outcome unknown                                    | Check MyCase for the change before resubmitting. Expected failures carry a code and a recovery step.                   |
 
 ## Development
 
