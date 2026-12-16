@@ -178,7 +178,8 @@ def test_responses_are_sessionless_and_share_no_state(monkeypatch, vendor_mock) 
     counts = []
     call_tool = server.mcp.call_tool
 
-    async def observe_state(name, arguments=None, context=None):
+    async def observe_state(name, arguments: dict[str, Any], context=None):
+        assert context is not None
         connection = context.request_context.session._connection
         connections.append(connection)
         connection.state["calls"] = connection.state.get("calls", 0) + 1

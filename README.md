@@ -82,7 +82,13 @@ Add this entry to `claude_desktop_config.json` in the application's configuratio
   "mcpServers": {
     "mycase": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/mycase-mcp", "mycase-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/mycase-mcp",
+        "mycase-mcp"
+      ]
     }
   }
 }
