@@ -1,4 +1,4 @@
-"""Offline reproductions of PUBLIC6 findings through real MCP/setup boundaries."""
+"""Offline checks through the MCP and setup boundaries."""
 
 import asyncio
 from unittest.mock import Mock

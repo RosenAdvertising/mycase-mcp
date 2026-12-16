@@ -25,7 +25,7 @@ async def _guidance():
         return tools, prompts, notes.contents[0].text
 
 
-class TestPromptRegistry(unittest.TestCase):
+class TestWorkflows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tools, cls.prompts, cls.notes = asyncio.run(_guidance())
@@ -48,7 +48,9 @@ class TestPromptRegistry(unittest.TestCase):
                     schema = self.tools[call.func.id]
                     keys = {kw.arg for kw in call.keywords}
                     self.assertEqual(len(keys), len(call.keywords), example)
-                    self.assertLessEqual(keys, set(schema.get("properties", {})), example)
+                    self.assertLessEqual(
+                        keys, set(schema.get("properties", {})), example
+                    )
                     self.assertLessEqual(set(schema.get("required", [])), keys, example)
 
     def test_201_open_cases_require_partial_coverage_in_both_reports(self):
@@ -76,16 +78,60 @@ class TestPromptRegistry(unittest.TestCase):
                     "/cases", {"filter[status]": "open", "page_size": args["limit"]}
                 )
                 self.assertFalse(result.is_error)
-                rows = json.loads(result.content[0].text)
+                batch = json.loads(result.content[0].text)
+                self.assertEqual(batch, result.structured_content)
+                self.assertEqual(
+                    batch["meta"],
+                    {
+                        "returned": 200,
+                        "requested_limit": 200,
+                        "has_more": True,
+                        "truncated": True,
+                    },
+                )
+                rows = batch["data"]
                 self.assertEqual(rows, cases[:200])
                 self.assertLess(len(rows), len(cases))
                 self.assertIn("at least the requested limit", text)
                 self.assertIn('label the report "partial coverage"', text)
                 self.assertIn("lower bound", text)
                 self.assertIn(f"at least {len(rows)} open cases", text)
-                self.assertIn("request the remaining pages", text)
+                self.assertIn("no next page", text)
+                self.assertIn("MyCase export", text)
+                self.assertIn("reconcile remaining IDs", text)
+                self.assertIn("Withhold totals", text)
                 self.assertNotRegex(text, r"list all open|full open matter list")
+                self.assertNotIn("request the remaining pages", text)
+
+                # A matching export includes overlap. Only the missing ID needs a read.
+                export = [*cases, cases[0]]
+                known = {row["id"]: row for row in rows}
+                missing = {row["id"] for row in export} - known.keys()
+                self.assertEqual(missing, {201})
+                lookup = re.search(r"`(get_case\([^`]+\))`", text)
+                self.assertIsNotNone(lookup)
+                call = ast.parse(lookup[1], mode="eval").body
+                self.assertEqual(ast.unparse(call), "get_case(case_id=missing_id)")
+                self.assertIn(lookup[0] + " before totals", text)
+                with (
+                    patch.object(client, "get", return_value=cases[-1]) as get,
+                    patch.object(server, "MyCaseClient", return_value=client),
+                ):
+                    result = asyncio.run(
+                        server.mcp.call_tool(
+                            call.func.id, {call.keywords[0].arg: missing.pop()}
+                        )
+                    )
+                get.assert_called_once_with("/cases/201")
+                self.assertFalse(result.is_error)
+                recovered = json.loads(result.content[0].text)
+                self.assertEqual(recovered["status"], "open")
+                known[recovered["id"]] = recovered
+                self.assertEqual(list(known.values()), cases)
+                self.assertEqual(len(known), 201)
 
     def test_resource_classifies_each_registered_tool_once(self):
         section = self.notes.split("## Tool classification")[1].split("##")[0]
-        self.assertCountEqual(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", section), self.tools)
+        self.assertCountEqual(
+            re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", section), self.tools
+        )

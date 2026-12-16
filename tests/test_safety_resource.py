@@ -29,8 +29,7 @@ def test_security_notes_name_the_oauth_credentials_the_server_reads() -> None:
 
 def test_security_notes_state_the_credential_read_order_the_code_uses() -> None:
     text = _read_security_notes()
-    # credentials.load_into_environ skips any key already set in the process environment,
-    # then reads the keyring, then the .env file.
+    # Runtime refresh uses process values before consulting the stored credentials.
     assert "Read order: process environment, then the OS keyring" in text
     assert "then `~/.mycase-mcp/.env`" in text
     assert "Resolution order: process env → `~/.mycase-mcp/.env`" not in text

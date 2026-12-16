@@ -96,7 +96,8 @@ def client_and_arguments(method):
     response = requests.Response()
     response.status_code = 200
     response._content = b'{"id": "normal-id", "success": true}'
-    request = Mock(return_value={"id": "normal-id", "success": True})
+    record = {"id": "normal-id", "success": True}
+    request = Mock(return_value=[record] if method.startswith("list_") else record)
     send = Mock(return_value=response)
     client._request = request
     client._send = send
@@ -114,14 +115,8 @@ def client_and_arguments(method):
             kwargs[key] = 1
         else:
             kwargs[key] = "normal-id"
-    if "resource" in kwargs:
-        kwargs["resource"] = "matters"
-    if "path" in kwargs:
-        kwargs["path"] = "/tasks"
-    if method == "tag_call":
-        kwargs["tag_ids"] = [1]
-    if method == "update_contact" and MyCaseClient.__name__ == "CloudTalkClient":
-        kwargs["name"] = "probe"
+    if method == "create_case_subfolder":
+        kwargs["path"] = "Intake/Forms"
     if method in {
         "update_case",
         "update_client",

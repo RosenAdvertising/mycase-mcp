@@ -16,7 +16,7 @@ from mcp.client._memory import InMemoryTransport
 
 from mycase_mcp import client as client_module, server
 from mycase_mcp.url_validation import DESTINATION_SETTING, DESTINATION_KEYS
-from test_public6_security import BAD_URLS
+from test_setup_and_url_security import BAD_URLS
 
 
 @pytest.fixture
@@ -261,7 +261,7 @@ def test_model_cannot_supply_allowlist(boundary):
     transport.assert_not_called()
 
 
-# Reuse every round-1 literal probe, now asserting at Session.request with the
+# Reuse the literal URL probes, asserting at Session.request with the
 # candidate host present in configuration so an empty list cannot mask failures.
 @pytest.mark.parametrize(
     "url",
@@ -287,4 +287,15 @@ def test_all_literal_probes_refused_even_when_allowlisted(boundary, monkeypatch,
     result = call("create_webhook_subscription", {**HOOK_ARGS, "url": url})
     assert result.is_error
     assert "HTTPS" in str(result.content)
+    transport.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "path", ["/tasks", "../files", "https://example.com/folder", "case//name"]
+)
+def test_subfolder_requires_relative_path(boundary, path):
+    call, transport = boundary
+    result = call("create_case_subfolder", {"case_id": 101, "path": path})
+    assert result.is_error
+    assert result.content[0].text.startswith("VALIDATION_ERROR: Invalid path.")
     transport.assert_not_called()
